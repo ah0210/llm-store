@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>LLM 模型商店 & 对话</title>
+<style>
+:root {
+  --bg: #f6f8fa;
+  --card: #fff;
+  --text: #222;
+  --text2: #666;
+  --border: #ddd;
+  --badge: #e6f7ff;
+  --badge-text: #1890ff;
+  --sidebar: #fafafa;
+}
+.dark {
+  --bg: #1c1c1e;
+  --card: #2c2c2e;
+  --text: #f0f0f0;
+  --text2: #aaa;
+  --border: #444;
+  --badge: #215a7a;
+  --badge-text: #90d8ff;
+  --sidebar: #222;
+}
+* {
+  margin:0; padding:0; box-sizing:border-box;
+  font-family: -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif;
+}
+body {
+  background: var(--bg);
+  color: var(--text);
+  transition: background 0.2s, color 0.2s;
+}
+.main {
+  display: flex;
+  min-height: 100vh;
+}
+.sidebar {
+  width: 380px;
+  background: var(--sidebar);
+  border-right: 1px solid var(--border);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+}
+.chat-area {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: hidden;
+}
+.chat-messages {
+  flex: 1;
+  overflow-y: auto;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.msg {
+  margin: 8px 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  max-width: 85%;
+  white-space: pre-wrap;
+}
+.user {
+  background: #007aff;
+  color: #fff;
+  margin-left: auto;
+}
+.assistant {
+  background: var(--card);
+  border: 1px solid var(--border);
+  margin-right: auto;
+}
+.chat-input {
+  display: flex;
+  gap: 6px;
+}
+.chat-input textarea {
+  flex: 1;
+  padding: 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  resize: none;
+  height: 60px;
+}
+.chat-input button {
+  padding: 0 14px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  cursor: pointer;
+}
+.config {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.config input, .config select, .config button {
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--text);
+}
+.content {
+  flex: 1;
+  padding: 20px;
+  max-width: 1000px;
+}
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+.header h1 {
+  font-size: 22px;
+}
+.bar {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+.bar input, .bar select {
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--text);
+}
+.bar input { flex:1; min-width:200px }
+.calc {
+  background: var(--card);
+  padding: 12px;
+  border-radius: 8px;
+  margin-bottom: 16px;
+  border: 1px solid var(--border);
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.calc input {
+  width: 120px;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 14px;
+}
+.card {
+  background: var(--card);
+  border-radius: 10px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  cursor: pointer;
+  transition: transform 0.2s;
+}
+.card:hover {
+  transform: translateY(-2px);
+}
+.provider-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.provider-logo {
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  object-fit: contain;
+}
+.card h3 {
+  font-size: 16px;
+  margin-bottom: 6px;
+}
+.card .info {
+  font-size: 12px;
+  color: var(--text2);
+}
+.card .row {
+  font-size: 13px;
+  margin: 4px 0;
+}
+.badge {
+  display: inline-block;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  background: var(--badge);
+  color: var(--badge-text);
+  margin-right: 4px;
+  margin-top: 4px;
+}
+#toggle, #clear {
+  cursor: pointer;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+}
+#clear {
+  background: #ff3b30;
+  color: #fff;
+  border-color: #ff3b30;
+}
+.think {
+  color: #999;
+  font-style: italic;
+}
+</style>
+</head>
+
+<body>
+<div class="main">
+  <div class="sidebar">
+    <div class="config">
+      <input id="apiBase" placeholder="Base URL (默认 https://api.openai.com/v1)">
+      <input id="apiKey" type="password" placeholder="API Key">
+      <select id="modelSelect"></select>
+      <div style="display: flex; gap: 6px;">
+        <button id="saveConfig">保存配置</button>
+        <button id="clear">清空对话</button>
+      </div>
+    </div>
+
+    <div class="chat-area">
+      <div class="chat-messages" id="messages"></div>
+      <div class="chat-input">
+        <textarea id="userInput" placeholder="输入消息..."></textarea>
+        <button id="send">发送</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="content">
+    <div class="header">
+      <h1>LLM 模型商店</h1>
+      <button id="toggle">深色/浅色</button>
+    </div>
+
+    <div class="bar">
+      <input id="search" placeholder="搜索模型/厂商…" />
+      <select id="provider">
+        <option value="">全部厂商</option>
+      </select>
+      <select id="sort">
+        <option value="default">默认</option>
+        <option value="price">价格↑</option>
+        <option value="context">上下文↓</option>
+      </select>
+    </div>
+
+    <div class="calc">
+      <input type="number" id="inTokens" placeholder="输入Tokens" value="1000000">
+      <input type="number" id="outTokens" placeholder="输出Tokens" value="200000">
+      <span>≈</span>
+      <span id="totalCost">$0.00</span>
+    </div>
+
+    <div class="grid" id="root"></div>
+  </div>
+</div>
+
+<script>
+let allModels = []
+let providerMap = {}
+let providerIcons = {}
+let messages = JSON.parse(localStorage.getItem('chat_history') || '[]')
+let isDark = localStorage.getItem('dark') === '1'
+if (isDark) document.documentElement.classList.add('dark')
+
+const $ = s => document.querySelector(s)
+
+// 加载数据
+fetch('./providers.json')
+  .then(r => r.json())
+  .then(providerData => {
+    providerData.providers.forEach(p => {
+      providerMap[p.id] = p.name || p.id
+      providerIcons[p.id] = p.iconURL || ''
+    })
+    return fetch('./all.json')
+  })
+  .then(r => r.json())
+  .then(vendorData => {
+    allModels = []
+    Object.keys(vendorData).forEach(vendorId => {
+      const vendorInfo = vendorData[vendorId]
+      const providerName = providerMap[vendorId] || vendorId
+      const icon = providerIcons[vendorId] || ''
+      
+      if (vendorInfo.models) {
+        Object.keys(vendorInfo.models).forEach(modelId => {
+          const model = vendorInfo.models[modelId]
+          allModels.push({
+            id: model.id || modelId,
+            name: model.name || modelId,
+            provider: providerName,
+            providerId: vendorId,
+            icon: icon,
+            inputCost: model.cost?.input || 0,
+            outputCost: model.cost?.output || 0,
+            contextLimit: model.limit?.context || 0,
+            toolCall: model.tool_call || false,
+            reasoning: model.reasoning || false,
+            vision: model.modalities?.input?.includes('image') || false
+          })
+        })
+      }
+    })
+    
+    fillProviders()
+    fillModelSelect()
+    render()
+    calc()
+    loadConfig()
+    renderHistory()
+  })
+
+function fillProviders() {
+  const providers = new Set()
+  allModels.forEach(m => {
+    if (m.provider) providers.add(m.provider)
+  })
+  
+  const sel = $('#provider')
+  sel.innerHTML = '<option value="">全部厂商</option>'
+  Array.from(providers).sort().forEach(p => {
+    const opt = document.createElement('option')
+    opt.value = p
+    opt.textContent = p
+    sel.appendChild(opt)
+  })
+}
+
+function fillModelSelect() {
+  const sel = $('#modelSelect')
+  sel.innerHTML = ''
+  allModels.forEach(m => {
+    const opt = document.createElement('option')
+    opt.value = m.id
+    opt.textContent = `${m.name} (${m.provider})`
+    sel.appendChild(opt)
+  })
+}
+
+function render() {
+  const q = $('#search').value.toLowerCase()
+  const pv = $('#provider').value
+  const sort = $('#sort').value
+
+  let list = allModels.filter(m => {
+    const modelName = (m.name || '').toLowerCase()
+    const provName = (m.provider || '').toLowerCase()
+    return (modelName.includes(q) || provName.includes(q)) && (!pv || m.provider === pv)
+  })
+
+  if (sort === 'price') list.sort((a,b) => a.inputCost - b.inputCost)
+  if (sort === 'context') list.sort((a,b) => b.contextLimit - a.contextLimit)
+
+  $('#root').innerHTML = list.map(m => `
+    <div class="card" onclick="selectModel('${m.id}')">
+      <div class="provider-row">
+        ${m.icon ? `<img src="${m.icon}" class="provider-logo">` : ''}
+        <span class="info">${m.provider}</span>
+      </div>
+      <h3>${m.name}</h3>
+      <div class="row">上下文：${fmt(m.contextLimit)} tokens</div>
+      <div class="row">输入：$${m.inputCost} / M</div>
+      <div class="row">输出：$${m.outputCost} / M</div>
+      <div>
+        ${m.toolCall ? '<span class="badge">工具</span>' : ''}
+        ${m.reasoning ? '<span class="badge">推理</span>' : ''}
+        ${m.vision ? '<span class="badge">多模态</span>' : ''}
+      </div>
+    </div>
+  `).join('')
+}
+
+function selectModel(modelName) {
+  $('#modelSelect').value = modelName
+  saveConfig()
+}
+
+function calc() {
+  const inT = Number($('#inTokens').value) || 0
+  const outT = Number($('#outTokens').value) || 0
+  const cost = (inT/1e6 * 0.5) + (outT/1e6 * 1.5)
+  $('#totalCost').textContent = `$${cost.toFixed(2)}`
+}
+
+$('#toggle').onclick = () => {
+  isDark = !isDark
+  localStorage.setItem('dark', isDark ? '1' : '0')
+  document.documentElement.classList.toggle('dark', isDark)
+}
+
+function saveConfig() {
+  const cfg = {
+    base: $('#apiBase').value || 'https://api.openai.com/v1',
+    key: $('#apiKey').value,
+    model: $('#modelSelect').value
+  }
+  localStorage.setItem('llm_cfg', JSON.stringify(cfg))
+}
+
+function loadConfig() {
+  const c = localStorage.getItem('llm_cfg')
+  if (!c) return
+  const cfg = JSON.parse(c)
+  $('#apiBase').value = cfg.base || ''
+  $('#apiKey').value = cfg.key || ''
+  $('#modelSelect').value = cfg.model || ''
+}
+
+$('#saveConfig').onclick = saveConfig
+
+$('#clear').onclick = () => {
+  messages = []
+  localStorage.removeItem('chat_history')
+  $('#messages').innerHTML = ''
+}
+
+function saveHistory() {
+  localStorage.setItem('chat_history', JSON.stringify(messages))
+}
+
+function renderHistory() {
+  $('#messages').innerHTML = ''
+  messages.forEach(m => addMsg(m.role, m.content, true))
+}
+
+function addMsg(role, text, noSave = false) {
+  const div = document.createElement('div')
+  div.className = `msg ${role}`
+  div.textContent = text
+  $('#messages').appendChild(div)
+  $('#messages').scrollTop = $('#messages').scrollHeight
+  if (!noSave && role === 'user') {
+    messages.push({ role, content: text })
+    saveHistory()
+  }
+}
+
+$('#send').onclick = sendMessage
+$('#userInput').onkeydown = e => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault()
+    sendMessage()
+  }
+}
+
+async function sendMessage() {
+  const content = $('#userInput').value.trim()
+  if (!content) return
+
+  const cfg = JSON.parse(localStorage.getItem('llm_cfg') || '{}')
+  if (!cfg.key || !cfg.model) {
+    alert('请先配置 API Key 和模型')
+    return
+  }
+
+  addMsg('user', content)
+  $('#userInput').value = ''
+
+  const msgDiv = document.createElement('div')
+  msgDiv.className = 'msg assistant think'
+  msgDiv.textContent = '思考中...'
+  $('#messages').appendChild(msgDiv)
+
+  try {
+    const url = `${cfg.base.replace(/\/$/, '')}/chat/completions`
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${cfg.key}`
+      },
+      body: JSON.stringify({
+        model: cfg.model,
+        messages: [...messages.map(m => ({ role: m.role, content: m.content })), { role: 'user', content }],
+        temperature: 0.7,
+        stream: true
+      })
+    })
+
+    const reader = res.body.getReader()
+    const decoder = new TextDecoder()
+    let full = ''
+
+    msgDiv.classList.remove('think')
+    msgDiv.textContent = ''
+
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      const chunk = decoder.decode(value)
+      const lines = chunk.split('\n').filter(i => i.trim())
+      for (const line of lines) {
+        if (!line.startsWith('data: ')) continue
+        const data = line.replace('data: ', '').trim()
+        if (data === '[DONE]') continue
+        try {
+          const obj = JSON.parse(data)
+          const c = obj.choices?.[0]?.delta?.content || ''
+          full += c
+          msgDiv.textContent = full
+          $('#messages').scrollTop = $('#messages').scrollHeight
+        } catch (e) {}
+      }
+    }
+
+    messages.push({ role: 'assistant', content: full })
+    saveHistory()
+
+  } catch (e) {
+    msgDiv.textContent = '请求失败：' + e.message
+  }
+}
+
+function fmt(n) {
+  return n ? n.toLocaleString() : '—'
+}
+
+$('#search').oninput = render
+$('#provider').onchange = render
+$('#sort').onchange = render
+$('#inTokens').oninput = calc
+$('#outTokens').oninput = calc
+</script>
+</body>
+</html>
